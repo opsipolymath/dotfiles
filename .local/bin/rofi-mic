@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Microphone menu for rofi: choose which input records sound.
+# Usage: rofi -show mic -modes 'mic:rofi-mic'
+# Called by: rofi (the launcher's mic mode; launcher.rasi)
+# Requires: pactl (PulseAudio or pipewire-pulse), jq, rofi; optionally
+#           notify-send (libnotify)
+#
+# The input counterpart of rofi-audio. rofi runs this script again for each
+# choice, with ROFI_INFO set to the chosen row's action. Choosing an input
+# makes it the default and moves everything already recording to it. Monitor
+# sources (the "Monitor of ..." loopbacks of each output) aren't microphones,
+# so they're left out.
+internal_icon='󰍬'
+headset_icon='󰋎'
+external_icon='󰍮'
+refresh_icon=''
+separator='──────────────────────────────'
+
+message=''
+
+# jq definitions for the page: markup matches the Bash function below, and
+# rows_below prints a separator followed by a list of rows, or nothing for an
+# empty list.
+# shellcheck disable=SC2016 # $separator is a jq variable.
+jq_definitions='def markup: gsub("[[:cntrl:]]"; "") | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+def rows_below: if length > 0 then "\($separator)\u0000nonselectable\u001ftrue\n", .[] else empty end;
+def microphones: [.[] | select((.monitor_source // "") == "" and .properties["device.class"] != "monitor")];
+'
+
+# Escape text for Pango markup, which rofi uses for rows and messages, and drop
+# control characters, which would break rofi's line-based protocol. The
+# backslashes keep Bash 5.2 from expanding & in the replacements.
+markup() {
+	local text=${1//[[:cntrl:]]/}
+	text=${text//&/\&amp;}
+	text=${text//</\&lt;}
+	text=${text//>/\&gt;}
+	printf '%s' "${text}"
+}
+
+notify() {
+	if command -v notify-send >/dev/null 2>&1; then
+		notify-send --app-name=rofi-mic 'Microphone' "$1" >/dev/null 2>&1
+	fi
+}
+
+# Mode options, sent before every page's rows.
+header() {
+	printf '\0no-custom\x1ftrue\n\0markup-rows\x1ftrue\n'
+	printf '\0message\x1f%s\n' "${message}"
+}
+
+# Print a row: row TEXT [INFO]. Without INFO, the row can't be chosen.
+row() {
+	if [[ -n ${2:-} ]]; then
+		printf '%s\0info\x1f%s\n' "$1" "$2"
+	else
+		printf '%s\0nonselectable\x1ftrue\n' "$1"
+	fi
+}
+
+# Every microphone, with an icon for its kind, its gain (the average of its
+# channels) and whether it's muted; the default one is marked active.
+show_main() {
+	local sources default
+	if ! sources=$(pactl --format=json list sources 2>/dev/null) || [[ -z ${sources} ]]; then
+		message='No audio server is running.'
+		header
+		row "${refresh_icon} Refresh" main
+		return
+	fi
+	default=$(pactl get-default-source 2>/dev/null) || default=''
+	if [[ -z ${message} ]] && jq -e "${jq_definitions}"'microphones | length == 0' <<<"${sources}" >/dev/null 2>&1; then
+		message='No microphones.'
+	fi
+	header
+	row "${refresh_icon} Refresh" main
+	jq -j --arg default "${default}" --arg separator "${separator}" "${jq_definitions}"'
+		[microphones[]
+		| (.properties["device.form_factor"] // "") as $form
+		| (.active_port // "") as $port
+		| (if $form == "headset" or ($port | test("headset|headphone")) or (.name | startswith("bluez_")) then $ARGS.positional[1]
+			elif $form == "internal" or ($port | test("internal")) then $ARGS.positional[0]
+			else $ARGS.positional[2] end) as $icon
+		| ([.volume[].value_percent | rtrimstr("%") | tonumber] | if length > 0 then add / length | round else null end) as $volume
+		| "\($icon) <b>\(.description | markup)</b>"
+			+ (if $volume then " \($volume)%" else "" end)
+			+ (if .mute then ", muted" else "" end)
+			+ "\u0000info\u001fsource:\(.name)"
+			+ (if .name == $default then "\u001factive\u001ftrue" else "" end)
+			+ "\n"]
+		| rows_below
+	' --args "${internal_icon}" "${headset_icon}" "${external_icon}" <<<"${sources}"
+}
+
+# use_source NAME: make it the default, move every recording stream to it, and
+# close rofi. A stream that can't move, such as one fixed to its input, is left.
+use_source() {
+	local description reason stream
+	description=$(pactl --format=json list sources 2>/dev/null |
+		jq -r --arg name "$1" 'first(.[] | select(.name == $name) | .description) // empty' 2>/dev/null)
+	if [[ -z ${description} ]]; then
+		message='That microphone is no longer available.'
+		show_main
+		return
+	fi
+	if ! reason=$(pactl set-default-source "$1" 2>&1); then
+		message="Couldn't switch to $(markup "${description}"): $(markup "${reason}")"
+		show_main
+		return
+	fi
+	while IFS= read -r stream; do
+		pactl move-source-output "${stream}" "$1" >/dev/null 2>&1
+	done < <(pactl --format=json list source-outputs 2>/dev/null | jq -r '.[].index' 2>/dev/null)
+	notify "Recording from $(markup "${description}")"
+}
+
+# Act only on a chosen row: rofi also sends the highlighted row's info when an
+# entry is deleted (Shift+Delete).
+action=''
+if [[ ${ROFI_RETV:-0} == 1 ]]; then
+	action=${ROFI_INFO:-}
+fi
+
+case ${action} in
+	source:*) use_source "${action#source:}" ;;
+	*) show_main ;;
+esac

@@ -47,6 +47,9 @@ super + shift + r; b
 # Open the audio output menu
 super + shift + r; s
 	rofi -show audio -theme launcher.rasi
+# Open the microphone menu
+super + shift + r; m
+	rofi -show mic -theme launcher.rasi
 # Open the power menu
 super + q
 	rofi-power

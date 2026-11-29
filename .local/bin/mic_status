@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Print the default microphone's state for polybar: an icon block and its gain,
+# in the volume colour when live and the mute colour when muted, like the
+# pulseaudio module does for the speakers.
+# Called by: polybar (module/mic, tail = true)
+# Requires: pactl (PulseAudio or pipewire-pulse), jq, xrdb
+#
+# Prints once at start, then again whenever a source or the default source
+# changes, so the mic mute key shows up at once. Prints an empty line, which
+# hides the module, when there's no microphone or no audio server.
+
+live_icon='󰍬'
+muted_icon='󰍭'
+
+# The colours polybar uses (colors.ini reads the same X resources), with Nord
+# fallbacks.
+resource() {
+	xrdb -get "$1" 2>/dev/null | grep . || printf '%s' "$2"
+}
+background=$(resource background '#2E3440')
+live_colour=$(resource activeColor '#81A1C1')
+muted_colour=$(resource red '#BF616A')
+
+print_state() {
+	local source state mute volume colour icon
+	source=$(pactl get-default-source 2>/dev/null)
+	# A monitor source as default means nothing is recording from a mic.
+	if [[ -z ${source} || ${source} == *.monitor ]]; then
+		printf '\n'
+		return
+	fi
+	state=$(pactl --format=json list sources 2>/dev/null | jq -r --arg name "${source}" '
+		first(.[] | select(.name == $name))
+		| "\(.mute) \([.volume[].value_percent | rtrimstr("%") | tonumber] | add / length | round)"
+	' 2>/dev/null)
+	if [[ -z ${state} ]]; then
+		printf '\n'
+		return
+	fi
+	read -r mute volume <<<"${state}"
+	if [[ ${mute} == true ]]; then
+		colour=${muted_colour} icon=${muted_icon}
+	else
+		colour=${live_colour} icon=${live_icon}
+	fi
+	# Matches module/pulseaudio: the icon in font 2 on a coloured block with one
+	# space of padding, then the number in that colour with one space of margin.
+	printf '%%{B%s}%%{F%s}%%{T2} %s %%{T-}%%{F-}%%{B-}%%{F%s} %s%% %%{F-}\n' \
+		"${colour}" "${background}" "${icon}" "${colour}" "${volume}"
+}
+
+# Re-subscribe if the audio server restarts.
+while true; do
+	print_state
+	while IFS= read -r event; do
+		case ${event} in
+			*" on source #"* | *" on server"*) print_state ;;
+			*) ;;
+		esac
+	done < <(pactl subscribe 2>/dev/null)
+	sleep 2
+done

@@ -3,7 +3,7 @@
 @import "colors/nord.rasi"
 
 configuration {
-	modi: "drun,run,filebrowser,windowcd,wifi:rofi-wifi,bluetooth:rofi-bluetooth,audio:rofi-audio";
+	modi: "drun,run,filebrowser,windowcd,wifi:rofi-wifi,bluetooth:rofi-bluetooth,audio:rofi-audio,mic:rofi-mic";
 	show-icons: true;
 	display-drun: "";
 	display-run: "";
@@ -12,6 +12,7 @@ configuration {
 	display-wifi: "";
 	display-bluetooth: "󰂯";
 	display-audio: "󰓃";
+	display-mic: "󰍬";
 	drun-display-format: "{name}";
 	window-format: "{w} · {c} · {t}";
 }
