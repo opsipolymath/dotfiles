@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Polybar media module: --icon (print once) or --text (continuous ticker).
 # Spotify via MPRIS; MPD via mpc, no MPD MPRIS bridge needed.
-# Usage: scroll_media_status [--icon|--text]
+# Usage: scroll-media-status [--icon|--text]
 # Called by: polybar (--icon with interval = 2; --text as a tailed module)
 # Requires: playerctl, mpc 0.34 or later (either may be absent)
 

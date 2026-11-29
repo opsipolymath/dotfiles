@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Send a media command to the most relevant player.
 # Prefer playing Spotify, then playing MPD, then paused Spotify, otherwise MPD.
-# Usage: media_control {play-pause|next|previous|stop}
+# Usage: media-control {play-pause|next|previous|stop}
 # Called by: sxhkd (XF86Audio* keys)
 # Requires: playerctl, mpc (0.34 or later for formatted status)
 usage() {

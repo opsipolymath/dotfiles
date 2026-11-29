@@ -93,7 +93,7 @@ set_rule "eu4" desktop=^3 follow=on state=fullscreen
 set_rule "RimWorldLinux" desktop=^3 follow=on state=fullscreen
 
 # External window rules
-bspc config external_rules_command "${bspwm_config_dir}/external_rules"
+bspc config external_rules_command "${bspwm_config_dir}/external-rules"
 
 # Arm one-shot rules only when starting the corresponding application.
 bspc rule -r rio >/dev/null 2>&1

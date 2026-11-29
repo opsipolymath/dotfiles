@@ -198,13 +198,13 @@ super + alt + Left
 # Playing Spotify takes priority over MPD; resume paused Spotify when MPD is idle.
 # Stop playing
 XF86AudioStop
-	"${HOME}/.local/bin/media_control" stop
+	"${HOME}/.local/bin/media-control" stop
 # Toggle playing
 XF86AudioPlay
-	"${HOME}/.local/bin/media_control" play-pause
+	"${HOME}/.local/bin/media-control" play-pause
 # Previous track
 XF86AudioPrev
-	"${HOME}/.local/bin/media_control" previous
+	"${HOME}/.local/bin/media-control" previous
 # Next track
 XF86AudioNext
-	"${HOME}/.local/bin/media_control" next
+	"${HOME}/.local/bin/media-control" next

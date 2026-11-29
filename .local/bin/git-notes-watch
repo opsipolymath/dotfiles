@@ -5,7 +5,7 @@ set -u
 export GIT_SSH_COMMAND='/usr/bin/ssh -F "/home/dn/.config/ssh/config"'
 GIT_DIR="/containers/50. code-server/git"
 WORK_TREE="/srv/code-server/notes"
-SYNC="$HOME/.local/bin/git-notes-autosync"
+SYNC="$HOME/.local/bin/git-notes-sync"
 
 GIT=(git --git-dir="$GIT_DIR" --work-tree="$WORK_TREE")
 
